@@ -53,7 +53,35 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program's output, error output and exit code are Perl's own.
 `bin/run-program-tests.sh` tests the script with the program in `program-tests/maze`, and `bin/run-tests-in-docker.sh` runs it after the golden tests.
 
-`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids` and `programs.stdout`, separated by tabs.
+`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids`, `programs.stdout` and `programs.structured_errors`, separated by tabs.
+
+#### Errors (`programs.structured_errors`)
+
+`bin/run-program.pl` compiles and runs `main.pl`.
+When the program has a compile error or dies with an error that nothing catches, it sends an `error_raised` event on the calls pipe.
+Perl's message still goes to the error output, and the program exits with code 255.
+The event's fields are the kind, the line of `main.pl`, the type and the message.
+The kind is `syntax` for an error that Perl finds while it compiles `main.pl`, and `runtime` for the rest.
+The type is the class of the error when the program dies with an object, and empty when it dies with text, because Perl's own errors are text.
+The message is the error without the place that Perl adds to it.
+After those come pairs of a name and a value: `file`, which is `main.pl`, and `raw`, which is Perl's message.
+
+After a runtime error, an `error_frame_added` event follows for each place in `main.pl` that was running, innermost first.
+Its fields are the line, the file and the sub, which is empty at the top level.
+If the error happens in another file, such as the program's library, the line is the place in `main.pl` that led there.
+
+```
+@error_raised	syntax	7		syntax error	file	main.pl	raw	syntax error at main.pl line 7, near ") {"\nExecution of main.pl aborted due to compilation errors.
+```
+
+```
+@error_raised	runtime	8		Illegal division by zero	file	main.pl	raw	Illegal division by zero at main.pl line 8, <$replies> line 2.
+@error_frame_added	8	main.pl	steps_left
+@error_frame_added	13	main.pl	walk
+@error_frame_added	16	main.pl	
+```
+
+A program that calls `exit`, or that the library stops after a failed call, sends no error.
 
 [test-runners]: https://github.com/exercism/docs/tree/main/building/tooling/test-runners
 [golden]: https://ro-che.info/articles/2017-12-04-golden-tests
