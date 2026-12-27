@@ -23,8 +23,12 @@ fi
 # the pipe until it closes also reads the program's calls.
 if [ -n "${INTEROP_CALLS:-}" ]; then
     exec 9> "${INTEROP_CALLS}"
-    printf '@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\n' >&9
+    printf '@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\tprograms.executed_lines\n' >&9
 fi
 
+# Perl loads program/Devel/WorldsTrace.pm as the debugger, and it sends each
+# line of main.pl that runs to the caller.
+program_dir="$(cd "$(dirname "$0")/../program" && pwd)"
+
 cd "$1" || exit 1
-exec perl -I. main.pl
+exec perl -I"${program_dir}" -d:WorldsTrace -I. main.pl
