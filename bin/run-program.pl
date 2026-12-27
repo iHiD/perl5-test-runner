@@ -61,8 +61,9 @@ sub report {
     my $kind = $last_die{compiling} ? 'syntax' : 'runtime';
     my $type = ref $error && ref $error ne 'SCALAR' ? ref $error : '';
     my ( $message, $line ) = ( "$error", undef );
-    if ( $message =~ s/ at \Q$MAIN\E line (\d+)\b(?:.|\n)*\z// ) {
+    if ( $message =~ s/ at \Q$MAIN\E line (\d+)\b(?:, (near "(?:[^"]|\n)*?"(?=\n)))?(?:.|\n)*\z// ) {
         $line = $1;
+        $message .= " $2" if defined $2;
     }
     $message =~ s/\n\z//;
 

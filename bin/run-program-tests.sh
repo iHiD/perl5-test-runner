@@ -76,7 +76,7 @@ check "a done reply stops the program with exit code 0" \
   'ok' 'done'
 
 main=$'use strict;\nuse warnings;\nuse Maze;\n\nmove();\nif ( can_move() {\n    move();\n}\n' check "a syntax error is sent as data" \
-  "${launched}"$'program_started\t3\n@error_raised\tsyntax\t6\t\tsyntax error\tfile\tmain.pl\traw\tsyntax error at main.pl line 6, near ") {"\\nExecution of main.pl aborted due to compilation errors.\n' \
+  "${launched}"$'program_started\t3\n@error_raised\tsyntax\t6\t\tsyntax error near ") {"\tfile\tmain.pl\traw\tsyntax error at main.pl line 6, near ") {"\\nExecution of main.pl aborted due to compilation errors.\n' \
   $'syntax error at main.pl line 6, near ") {"\nExecution of main.pl aborted due to compilation errors.' 255
 
 main=$'use strict;\nuse warnings;\nuse Maze;\n\nsub steps_left {\n    my ($walls) = @_;\n    return 10 / $walls;\n}\n\nsub walk {\n    move();\n    return steps_left(0);\n}\n\nwalk();\n' check "a die is sent with the places in main.pl that led to it" \

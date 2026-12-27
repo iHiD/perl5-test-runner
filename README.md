@@ -63,7 +63,7 @@ Perl's message still goes to the error output, and the program exits with code 2
 The event's fields are the kind, the line of `main.pl`, the type and the message.
 The kind is `syntax` for an error that Perl finds while it compiles `main.pl`, and `runtime` for the rest.
 The type is the class of the error when the program dies with an object, and empty when it dies with text, because Perl's own errors are text.
-The message is the error without the place that Perl adds to it.
+The message is the error without the place that Perl adds to it, and keeps the code that Perl quotes after `near`.
 After those come pairs of a name and a value: `file`, which is `main.pl`, and `raw`, which is Perl's message.
 
 After a runtime error, an `error_frame_added` event follows for each place in `main.pl` that was running, innermost first.
@@ -71,7 +71,7 @@ Its fields are the line, the file and the sub, which is empty at the top level.
 If the error happens in another file, such as the program's library, the line is the place in `main.pl` that led there.
 
 ```
-@error_raised	syntax	7		syntax error	file	main.pl	raw	syntax error at main.pl line 7, near ") {"\nExecution of main.pl aborted due to compilation errors.
+@error_raised	syntax	7		syntax error near ") {"	file	main.pl	raw	syntax error at main.pl line 7, near ") {"\nExecution of main.pl aborted due to compilation errors.
 ```
 
 ```
