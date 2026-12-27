@@ -53,7 +53,27 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program's output, error output and exit code are Perl's own.
 `bin/run-program-tests.sh` tests the script with the program in `program-tests/maze`, and `bin/run-tests-in-docker.sh` runs it after the golden tests.
 
-`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids` and `programs.stdout`, separated by tabs.
+`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids`, `programs.stdout` and `programs.stdout_per_line`, separated by tabs.
+
+#### Output (`programs.stdout_per_line`)
+
+Each `print`, `printf`, `say` and `syswrite` to `STDOUT` reaches the caller as a `stdout_written` event on the calls pipe, in order with the world's calls.
+The event's fields are the line of `main.pl` that printed and the text.
+A print from inside a sub names the line in the sub, and a print from a module names the line in `main.pl` that led there.
+The text goes to the pipe in place of the program's output.
+
+```
+@stdout_written	11	start\n
+@stdout_written	7	walking\n
+move	8
+@stdout_written	13	a\tb\n
+turn_left	13
+@stdout_written	13	c\\1\n
+```
+
+`bin/run-program.sh` loads `program/WorldsStdout.pm` with `perl -MWorldsStdout`, and it ties `STDOUT`, so Perl hands it each print whole.
+It finds the line with `caller`.
+A subprocess's output, such as from `system`, still goes to the program's output.
 
 [test-runners]: https://github.com/exercism/docs/tree/main/building/tooling/test-runners
 [golden]: https://ro-che.info/articles/2017-12-04-golden-tests
