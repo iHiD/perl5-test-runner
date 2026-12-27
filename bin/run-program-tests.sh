@@ -14,23 +14,28 @@ set -uo pipefail
 
 program_dir="$(realpath program-tests/maze)"
 # bin/run-program.sh sends this line before the program starts.
-launched=$'@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\n'
+launched=$'@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\tprograms.structured_errors\n'
 exit_code=0
 
 # Runs the program, answers each call with the next argument (or "ok" once
 # they run out), and compares the calls, the output and the exit code.
+# If main is set, it replaces the program's main.pl.
 function check {
   local name="${1}" expected_calls="${2}" expected_output="${3}" expected_exit_code="${4}"
   shift 4
   local work_dir line calls="" output actual_exit_code
   work_dir="$(mktemp -d)"
   mkfifo "${work_dir}/calls" "${work_dir}/replies"
+  cp -R "${program_dir}" "${work_dir}/program"
+  if [[ -n "${main:-}" ]]; then
+    printf '%s' "${main}" > "${work_dir}/program/main.pl"
+  fi
 
   INTEROP_CALLS="${work_dir}/calls" INTEROP_REPLIES="${work_dir}/replies" \
-    bin/run-program.sh "${program_dir}" > "${work_dir}/output" 2>&1 &
+    bin/run-program.sh "${work_dir}/program" > "${work_dir}/output" 2>&1 &
   local pid=$!
 
-  exec 3< "${work_dir}/calls" 4> "${work_dir}/replies"
+  exec 4<> "${work_dir}/replies" 3< "${work_dir}/calls"
   while IFS= read -r line <&3; do
     calls+="${line}"$'\n'
     [[ "${line}" == @* ]] && continue
@@ -41,7 +46,7 @@ function check {
 
   wait "${pid}"
   actual_exit_code=$?
-  output="$(cat "${work_dir}/output")"
+  output="$(sed "s|${work_dir}/program/||g" "${work_dir}/output")"
 
   if [[ "${calls}" == "${expected_calls}" && "${output}" == "${expected_output}" && "${actual_exit_code}" == "${expected_exit_code}" ]]; then
     echo "${name}: passed"
@@ -69,5 +74,21 @@ check "an error reply stops the program with exit code 1" \
 check "a done reply stops the program with exit code 0" \
   "${launched}"$'program_started\t4\nmove\t6\n' "" 0 \
   'ok' 'done'
+
+main=$'use strict;\nuse warnings;\nuse Maze;\n\nmove();\nif ( can_move() {\n    move();\n}\n' check "a syntax error is sent as data" \
+  "${launched}"$'program_started\t3\n@error_raised\tsyntax\t6\t\tsyntax error\tfile\tmain.pl\traw\tsyntax error at main.pl line 6, near ") {"\\nExecution of main.pl aborted due to compilation errors.\n' \
+  $'syntax error at main.pl line 6, near ") {"\nExecution of main.pl aborted due to compilation errors.' 255
+
+main=$'use strict;\nuse warnings;\nuse Maze;\n\nsub steps_left {\n    my ($walls) = @_;\n    return 10 / $walls;\n}\n\nsub walk {\n    move();\n    return steps_left(0);\n}\n\nwalk();\n' check "a die is sent with the places in main.pl that led to it" \
+  "${launched}"$'program_started\t3\nmove\t11\n@error_raised\truntime\t7\t\tIllegal division by zero\tfile\tmain.pl\traw\tIllegal division by zero at main.pl line 7, <$replies> line 2.\n@error_frame_added\t7\tmain.pl\tsteps_left\n@error_frame_added\t12\tmain.pl\twalk\n@error_frame_added\t15\tmain.pl\t\n' \
+  'Illegal division by zero at main.pl line 7, <$replies> line 2.' 255
+
+main=$'use Maze;\n\npackage Wall::Error { use overload q("") => sub { "hit a wall" } }\n\neval { die "caught\\n" };\n$count = 2;\ndie bless({}, "Wall::Error");\n' check "a die that is caught is left out, and an object's class is its type" \
+  "${launched}"$'program_started\t1\n@error_raised\truntime\t7\tWall::Error\thit a wall\tfile\tmain.pl\traw\thit a wall\n@error_frame_added\t7\tmain.pl\t\n' \
+  'hit a wall' 255
+
+main=$'use Maze;\n\ndie "a\\tb\\nc\\\\d\\n";\n' check "a field with a tab or a new line is escaped" \
+  "${launched}"$'program_started\t1\n@error_raised\truntime\t3\t\ta\\tb\\nc\\\\d\tfile\tmain.pl\traw\ta\\tb\\nc\\\\d\n@error_frame_added\t3\tmain.pl\t\n' \
+  $'a\tb\nc\\d' 255
 
 exit ${exit_code}
