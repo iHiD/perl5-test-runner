@@ -4,7 +4,9 @@
 
 # The student's code is compiled here, before any pragma or variable of this
 # file, so that it starts with none of them, as it does when Perl runs it.
-sub run_program_eval { eval "package main;\n#line 1 \"main.pl\"\n$_[0]\n;1" }
+# Success is read from $@, so the eval needs no statement after main.pl's
+# last line, which the line trace would report.
+sub run_program_eval { eval "package main;\n#line 1 \"main.pl\"\n$_[0]\n"; !( ref $@ || length $@ ) }
 
 package RunProgram;
 

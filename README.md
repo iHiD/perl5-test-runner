@@ -53,7 +53,19 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program's output, error output and exit code are Perl's own.
 `bin/run-program-tests.sh` tests the script with the program in `program-tests/maze`, and `bin/run-tests-in-docker.sh` runs it after the golden tests.
 
-`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids`, `programs.stdout` and `programs.structured_errors`, separated by tabs.
+`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids`, `programs.stdout`, `programs.executed_lines` and `programs.structured_errors`, separated by tabs.
+
+While the program runs, the runner sends each statement of `main.pl` before it runs, as `@line_started` and its line.
+Before the next statement, the runner sends each lexical variable the last statement changed, as `@variable_changed`, the line, the name with its sigil and the value, cut to 100 characters.
+A string's value is in double quotes, and an array or a hash shows its elements.
+The changes made by a sub's last statement are sent as it returns, and the program's last statement is sent when the program ends with exit code 0.
+After 10,000 lines the runner sends `@lines_stopped` and the line, and the program carries on without being traced.
+
+`bin/run-program.sh` loads `program/Devel/WorldsTrace.pm` as Perl's debugger, with `perl -d:WorldsTrace`.
+Perl calls its `DB::DB` before each statement and its `DB::sub` around each sub call.
+It reads the variables with PadWalker, which the `cpanfile` installs.
+A `foreach` loop gives its variable the next value without a statement of its own, so that change is sent on the line of the loop's last statement.
+A variable declared by the program's very last statement isn't sent.
 
 #### Errors (`programs.structured_errors`)
 

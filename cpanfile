@@ -4,6 +4,9 @@ requires 'Cpanel::JSON::XS';
 requires 'Path::Tiny';
 requires 'Unicode::GCString';
 
+# Tracing a program's lines and variables
+requires 'PadWalker';
+
 # Dumping
 requires 'Data::Dumper';
 requires 'Data::Dump';
